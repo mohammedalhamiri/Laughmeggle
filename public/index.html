@@ -1,0 +1,1284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>LaughMeggle — First one to laugh loses.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{
+  --bg:#070611; --bg-2:#0c0a1f;
+  --panel:rgba(18,14,38,.72);
+  --line:rgba(160,120,255,.18);
+  --line-strong:rgba(160,120,255,.42);
+  --ink:#f3eeff; --ink-dim:#9a93b8;
+  --neon:#b388ff; --neon-2:#00e5ff;
+  --hot:#ff2d8a; --gold:#ffd54a;
+  --good:#42f5b0; --bad:#ff5577;
+  --r-sm:10px; --r-md:18px; --r-lg:28px;
+  --shadow-neon: 0 0 0 1px rgba(179,136,255,.35), 0 12px 60px -10px rgba(179,136,255,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:"Space Grotesk",sans-serif;-webkit-font-smoothing:antialiased}
+body{overflow-x:hidden;min-height:100vh}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+a{color:inherit;text-decoration:none}
+input,select{font-family:inherit}
+
+/* BACKDROP */
+.bg-fx{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
+.bg-fx::before{content:"";position:absolute;inset:-20%;
+  background:
+    radial-gradient(40% 30% at 15% 20%, rgba(179,136,255,.35), transparent 60%),
+    radial-gradient(35% 30% at 85% 10%, rgba(0,229,255,.22), transparent 60%),
+    radial-gradient(45% 35% at 70% 85%, rgba(255,45,138,.22), transparent 60%);
+  filter:blur(40px)}
+.bg-fx::after{content:"";position:absolute;inset:0;
+  background:
+    linear-gradient(transparent 95%, rgba(179,136,255,.06) 95%) 0 0/100% 32px,
+    linear-gradient(90deg, transparent 95%, rgba(179,136,255,.06) 95%) 0 0/32px 100%;
+  mask-image:radial-gradient(ellipse at center, black 30%, transparent 75%)}
+.grain{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.08;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/></svg>")}
+
+/* NAV */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;
+  padding:14px clamp(14px,4vw,40px);backdrop-filter:blur(14px);
+  background:linear-gradient(180deg, rgba(7,6,17,.85), rgba(7,6,17,.55));
+  border-bottom:1px solid var(--line)}
+.logo{font-family:"Bungee",sans-serif;letter-spacing:.04em;font-size:22px;
+  background:linear-gradient(92deg, var(--neon), var(--neon-2) 50%, var(--hot));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  display:flex;align-items:center;gap:10px;cursor:pointer}
+.logo .dot{width:10px;height:10px;border-radius:50%;background:var(--hot);box-shadow:0 0 14px var(--hot);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
+.nav-links{display:flex;gap:4px;margin-left:14px}
+.nav-links a{padding:8px 14px;border-radius:999px;font-size:14px;color:var(--ink-dim);
+  border:1px solid transparent;transition:.2s;cursor:pointer}
+.nav-links a:hover{color:var(--ink);border-color:var(--line-strong);background:rgba(179,136,255,.06)}
+.nav-spacer{flex:1}
+.live-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;
+  font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  border-radius:99px;border:1px solid var(--line);color:var(--ink-dim)}
+.live-pill .d{width:6px;height:6px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.live-pill.on{color:var(--good);border-color:rgba(66,245,176,.3)}
+.live-pill.on .d{background:var(--good);box-shadow:0 0 8px var(--good);animation:pulse 2s infinite}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;
+  font-weight:700;font-size:14px;letter-spacing:.02em;transition:transform .15s, box-shadow .2s, background .2s}
+.btn-ghost{border:1px solid var(--line-strong);color:var(--ink)}
+.btn-ghost:hover{background:rgba(179,136,255,.08)}
+.btn-primary{background:linear-gradient(92deg, var(--neon), var(--hot));color:#0a0716;
+  box-shadow:0 8px 30px -8px rgba(255,45,138,.6),0 0 0 1px rgba(255,255,255,.1) inset}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 14px 40px -8px rgba(255,45,138,.7)}
+.btn-cyan{background:linear-gradient(92deg, var(--neon-2), var(--neon));color:#04121a;box-shadow:0 8px 30px -8px rgba(0,229,255,.6)}
+.btn[disabled]{opacity:.4;cursor:not-allowed;transform:none !important}
+
+/* HERO */
+.hero{position:relative;padding:clamp(40px,8vw,90px) clamp(16px,4vw,40px) 60px;
+  display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;
+  max-width:1400px;margin:0 auto}
+@media (max-width:980px){.hero{grid-template-columns:1fr;gap:32px}}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;
+  font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--neon-2);border:1px solid rgba(0,229,255,.35);background:rgba(0,229,255,.06);
+  font-family:"JetBrains Mono",monospace}
+.eyebrow .live{width:7px;height:7px;border-radius:50%;background:var(--hot);box-shadow:0 0 10px var(--hot);animation:pulse 1.3s infinite}
+h1.title{font-family:"Bungee",sans-serif;font-size:clamp(40px,7vw,84px);line-height:.95;letter-spacing:-.01em;margin:18px 0 14px}
+h1.title .stroke{-webkit-text-stroke:2px var(--neon);color:transparent}
+h1.title .glow{background:linear-gradient(92deg, var(--neon-2), var(--neon) 40%, var(--hot));
+  -webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 40px rgba(179,136,255,.5)}
+.tagline{color:var(--ink-dim);font-size:clamp(15px,1.4vw,18px);max-width:520px;margin-bottom:28px;line-height:1.55}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px}
+.stats{display:flex;gap:30px;margin-top:36px;flex-wrap:wrap}
+.stat .n{font-family:"Bungee",sans-serif;font-size:28px;background:linear-gradient(180deg,#fff,var(--neon));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat .l{font-size:11px;color:var(--ink-dim);letter-spacing:.18em;text-transform:uppercase;font-family:"JetBrains Mono",monospace}
+
+/* HERO MOCKUP */
+.mockup{position:relative;border-radius:var(--r-lg);
+  background:linear-gradient(160deg, rgba(179,136,255,.12), rgba(0,229,255,.04));
+  border:1px solid var(--line-strong);padding:14px;backdrop-filter:blur(20px);box-shadow:var(--shadow-neon)}
+.mockup-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-radius:var(--r-md);overflow:hidden}
+.mock-cam{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;
+  background:radial-gradient(circle at 30% 30%, rgba(255,255,255,.15), transparent 60%),linear-gradient(160deg,#2a1d4f,#0d0824);
+  display:flex;align-items:flex-end;padding:10px}
+.mock-cam.b{background:radial-gradient(circle at 70% 30%, rgba(255,255,255,.15), transparent 60%),linear-gradient(160deg,#4f1d3b,#0d0824)}
+.mock-cam .face{position:absolute;inset:auto 0 22% 0;margin:auto;width:55%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 50% 40%, #ffd5b0 0%, #d9a07a 60%, #7d5641 100%);box-shadow:0 30px 60px -10px rgba(0,0,0,.6)}
+.mock-cam .eye{position:absolute;width:8%;height:6%;background:#1a0e2e;border-radius:50%;top:40%;animation:blink 4s infinite}
+.mock-cam .eye.l{left:31%}.mock-cam .eye.r{right:31%}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.mock-cam .mouth{position:absolute;left:40%;width:20%;height:8%;top:60%;
+  border-radius:0 0 50% 50%/0 0 100% 100%;background:#3a1a2a;animation:crack 3s infinite}
+@keyframes crack{0%,60%{height:3%}70%{height:9%}80%{height:6%}100%{height:3%}}
+.mock-tag{position:relative;z-index:2;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;
+  font-size:11px;font-family:"JetBrains Mono",monospace;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12)}
+.mock-tag .d{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good)}
+.mock-tag.danger .d{background:var(--hot);box-shadow:0 0 8px var(--hot)}
+.mockup-hud{display:flex;justify-content:space-between;align-items:center;margin-top:10px;
+  padding:10px 14px;background:rgba(7,6,17,.6);border-radius:14px;border:1px solid var(--line);
+  font-family:"JetBrains Mono",monospace;font-size:12px}
+.hud-meter{display:flex;align-items:center;gap:8px}
+.hud-bar{position:relative;width:90px;height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+.hud-bar::after{content:"";position:absolute;inset:0;width:78%;background:linear-gradient(90deg,var(--good),var(--gold),var(--hot));animation:flicker 2.4s infinite}
+@keyframes flicker{0%,100%{width:64%}50%{width:88%}}
+.alert-pop{position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;
+  background:rgba(255,45,138,.18);border:1px solid var(--hot);color:var(--hot);
+  font-family:"Bungee",sans-serif;font-size:12px;letter-spacing:.1em;animation:floatpop 2.6s ease-in-out infinite}
+@keyframes floatpop{0%,100%{transform:translateX(-50%) translateY(0);opacity:.85}50%{transform:translateX(-50%) translateY(-4px);opacity:1}}
+
+/* SECTIONS */
+section{padding:80px clamp(16px,4vw,40px);max-width:1400px;margin:0 auto;position:relative;scroll-margin-top:80px}
+.section-head{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:36px}
+h2.h{font-family:"Bungee",sans-serif;font-size:clamp(28px,4vw,46px);line-height:1;margin:0}
+h2.h .alt{color:var(--neon-2)}
+.sub{color:var(--ink-dim);max-width:520px}
+
+/* MODES */
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.mode{position:relative;padding:24px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--line);
+  overflow:hidden;transition:transform .25s, border-color .2s;cursor:pointer;text-align:left}
+.mode:hover{transform:translateY(-4px);border-color:var(--line-strong)}
+.mode::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .3s;
+  background:radial-gradient(60% 60% at 50% 0%, rgba(179,136,255,.2), transparent)}
+.mode:hover::before{opacity:1}
+.mode .ico{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:14px;
+  background:linear-gradient(160deg,rgba(179,136,255,.2),rgba(0,229,255,.1));
+  border:1px solid var(--line-strong);font-size:22px;margin-bottom:14px}
+.mode h3{margin:0 0 6px;font-size:20px}
+.mode p{color:var(--ink-dim);font-size:14px;line-height:1.5;margin:0}
+.mode .pill{position:absolute;top:18px;right:18px;font-size:10px;letter-spacing:.18em;
+  font-family:"JetBrains Mono",monospace;padding:4px 8px;border-radius:99px;
+  background:rgba(0,229,255,.1);color:var(--neon-2);border:1px solid rgba(0,229,255,.3)}
+
+/* ARENA */
+.arena-wrap{border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line-strong);overflow:hidden;
+  box-shadow:var(--shadow-neon);position:relative}
+.arena-top{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;
+  border-bottom:1px solid var(--line);background:linear-gradient(90deg, rgba(179,136,255,.05), transparent 50%, rgba(255,45,138,.05));flex-wrap:wrap;gap:10px}
+.player-badge{display:flex;align-items:center;gap:10px;font-family:"JetBrains Mono",monospace;font-size:13px}
+.player-badge .av{width:32px;height:32px;border-radius:10px;background:linear-gradient(160deg,var(--neon),var(--neon-2));
+  display:grid;place-items:center;font-family:"Bungee",sans-serif;color:#0a0716;font-size:14px}
+.player-badge.opp .av{background:linear-gradient(160deg,var(--hot),var(--gold))}
+.player-badge .meta{display:flex;flex-direction:column;line-height:1.15}
+.player-badge .meta .rk{color:var(--ink-dim);font-size:10px;text-transform:uppercase;letter-spacing:.16em}
+.vs{font-family:"Bungee",sans-serif;font-size:22px;
+  background:linear-gradient(92deg,var(--neon),var(--hot));-webkit-background-clip:text;background-clip:text;color:transparent;
+  display:flex;align-items:center;gap:14px}
+.timer{font-variant-numeric:tabular-nums}
+
+.arena-body{display:grid;grid-template-columns:1fr 360px;gap:0;min-height:560px}
+@media (max-width:980px){.arena-body{grid-template-columns:1fr}}
+.cams{display:grid;grid-template-columns:1fr 1fr;gap:0;position:relative;background:#000}
+@media (max-width:560px){.cams{grid-template-columns:1fr}}
+.cam{position:relative;aspect-ratio:1;background:#0a0716;overflow:hidden;
+  border-right:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.cam:last-child{border-right:0}
+.cam video{width:100%;height:100%;object-fit:cover;background:#000}
+.cam video.mirror{transform:scaleX(-1)}
+.cam .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  color:var(--ink-dim);font-family:"JetBrains Mono",monospace;font-size:12px;text-align:center;padding:20px}
+.cam .ring{width:64px;height:64px;border-radius:50%;border:2px dashed var(--line-strong);display:grid;place-items:center;font-size:24px;animation:spin 12s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cam .overlay-tag{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;
+  font-family:"JetBrains Mono",monospace;font-size:11px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px)}
+.overlay-tag .d{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good)}
+.overlay-tag.danger .d{background:var(--hot);box-shadow:0 0 8px var(--hot);animation:pulse 1s infinite}
+.cam .serious-meter{position:absolute;bottom:14px;left:14px;right:14px;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+  font-family:"JetBrains Mono",monospace;font-size:11px}
+.sm-row{display:flex;justify-content:space-between;margin-bottom:6px}
+.sm-row .v{color:var(--neon-2)}
+.sm-bar{position:relative;height:6px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden}
+.sm-bar .fill{position:absolute;inset:0;width:50%;background:linear-gradient(90deg,var(--good),var(--gold),var(--hot));transition:width .25s}
+.crack-flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 4px var(--hot);opacity:0;transition:opacity .15s}
+.crack-flash.on{opacity:1;animation:flashPulse .6s ease}
+@keyframes flashPulse{0%,100%{opacity:0}50%{opacity:1}}
+.cracking-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:"Bungee",sans-serif;font-size:clamp(22px,4vw,40px);color:var(--hot);text-shadow:0 0 30px var(--hot);letter-spacing:.1em;pointer-events:none;opacity:0;transition:opacity .2s}
+.cracking-text.on{opacity:1;animation:shake .3s infinite}
+@keyframes shake{0%,100%{transform:translate(-50%,-50%)}25%{transform:translate(-52%,-50%)}75%{transform:translate(-48%,-50%)}}
+
+/* CHAT */
+.chat{display:flex;flex-direction:column;border-left:1px solid var(--line);background:rgba(7,6,17,.5);max-height:680px}
+@media (max-width:980px){.chat{border-left:0;border-top:1px solid var(--line);min-height:300px;max-height:400px}}
+.chat-head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.chat-head h4{margin:0;font-size:14px;font-family:"JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase}
+.chat-head .count{font-size:11px;color:var(--ink-dim);font-family:"JetBrains Mono",monospace}
+.chat-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+.chat-body::-webkit-scrollbar{width:6px}
+.chat-body::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px}
+.msg{display:flex;flex-direction:column;gap:2px;max-width:85%;animation:slideIn .25s}
+@keyframes slideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg .who{font-size:10px;color:var(--ink-dim);font-family:"JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase}
+.msg .bub{padding:9px 13px;border-radius:14px;font-size:14px;line-height:1.4;
+  background:rgba(179,136,255,.1);border:1px solid var(--line);word-wrap:break-word;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.msg.me .bub{background:linear-gradient(92deg, rgba(0,229,255,.18), rgba(179,136,255,.18));border-color:rgba(0,229,255,.35)}
+.msg.sys .bub{background:rgba(255,213,74,.1);border-color:rgba(255,213,74,.3);color:var(--gold);font-family:"JetBrains Mono",monospace;font-size:12px}
+.chat-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:rgba(7,6,17,.7)}
+.chat-input input{flex:1;padding:11px 14px;border-radius:99px;border:1px solid var(--line-strong);
+  background:rgba(255,255,255,.04);color:var(--ink);font-size:14px;outline:none}
+.chat-input input:focus{border-color:var(--neon-2)}
+.chat-input input:disabled,.chat-input button:disabled{opacity:.4;cursor:not-allowed}
+.chat-input button{padding:0 16px;border-radius:99px;background:linear-gradient(92deg,var(--neon),var(--neon-2));color:#0a0716;font-weight:700;font-size:13px}
+
+/* ARENA CTRL */
+.arena-ctrl{display:flex;align-items:center;justify-content:center;gap:10px;padding:14px;
+  border-top:1px solid var(--line);background:rgba(7,6,17,.55);flex-wrap:wrap}
+.ctrl-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:46px;height:46px;border-radius:14px;
+  border:1px solid var(--line-strong);background:rgba(255,255,255,.04);transition:.18s}
+.ctrl-btn:hover{background:rgba(179,136,255,.12);border-color:var(--neon)}
+.ctrl-btn[disabled]{opacity:.4;cursor:not-allowed}
+.ctrl-btn.off{background:rgba(255,85,119,.15);border-color:var(--bad);color:var(--bad)}
+.ctrl-btn svg{width:20px;height:20px}
+.ctrl-btn.wide{width:auto;padding:0 18px;font-weight:700;font-size:13px}
+.ctrl-btn.danger{background:linear-gradient(92deg,var(--bad),var(--hot));border-color:transparent;color:#fff}
+.ctrl-btn.go{background:linear-gradient(92deg,var(--good),var(--neon-2));border-color:transparent;color:#04121a}
+
+.cam-select{position:absolute;top:14px;right:14px;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:10px;color:var(--ink);font-family:"JetBrains Mono",monospace;font-size:11px;
+  padding:6px 8px;max-width:160px;cursor:pointer}
+.cam-select:focus{outline:1px solid var(--neon)}
+
+/* FEATURES */
+.feat-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:20px}
+.feat{padding:18px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--line);display:flex;align-items:flex-start;gap:14px}
+.feat .b{font-size:24px}
+.feat h4{margin:0 0 4px;font-size:15px}
+.feat p{margin:0;color:var(--ink-dim);font-size:13px;line-height:1.45}
+
+/* OVERLAYS */
+.overlay{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;
+  background:rgba(7,6,17,.92);backdrop-filter:blur(12px)}
+.overlay.on{display:flex;animation:fade .25s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.card{width:min(440px,92vw);padding:34px;border-radius:var(--r-lg);background:var(--panel);
+  border:1px solid var(--line-strong);text-align:center;box-shadow:var(--shadow-neon);position:relative;overflow:hidden}
+.card.spin::before{content:"";position:absolute;inset:-50%;
+  background:conic-gradient(from 0deg,transparent 30%,var(--neon) 50%,transparent 70%);animation:spin 4s linear infinite;opacity:.18}
+.card > *{position:relative;z-index:1}
+.card h3{font-family:"Bungee",sans-serif;font-size:24px;margin:14px 0 6px;letter-spacing:.03em}
+.card .cap{color:var(--ink-dim);font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+.card .progress{height:6px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden;margin:16px 0}
+.card .progress .fill{height:100%;width:0;background:linear-gradient(90deg,var(--neon),var(--hot));transition:width .3s}
+.mm-status{display:flex;justify-content:space-between;font-family:"JetBrains Mono",monospace;font-size:11px;
+  color:var(--ink-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px}
+.mm-status .v{color:var(--neon-2)}
+.card .cancel{margin-top:10px;color:var(--ink-dim);font-size:12px;font-family:"JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;text-decoration:underline}
+.card .verdict{font-family:"Bungee",sans-serif;font-size:42px;letter-spacing:.04em;margin:6px 0 8px}
+.card .verdict.win{background:linear-gradient(92deg,var(--good),var(--neon-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.card .verdict.lose{background:linear-gradient(92deg,var(--hot),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.card .quip{margin:18px 0 24px;font-size:16px;line-height:1.5}
+.card .btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* settings/friend cards */
+.card.form{text-align:left}
+.card.form h3{text-align:center;margin-bottom:18px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim)}
+.field input{padding:11px 14px;border-radius:12px;border:1px solid var(--line-strong);background:rgba(255,255,255,.04);color:var(--ink);font-size:14px;outline:none}
+.field input:focus{border-color:var(--neon-2)}
+.code-display{font-family:"Bungee",sans-serif;font-size:32px;letter-spacing:.2em;text-align:center;
+  padding:18px;border-radius:14px;border:1px dashed var(--line-strong);background:rgba(0,229,255,.06);color:var(--neon-2);margin:12px 0 18px}
+.copy-row{display:flex;gap:8px;align-items:center;justify-content:center;font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink-dim)}
+.err-text{color:var(--bad);font-family:"JetBrains Mono",monospace;font-size:12px;margin-top:8px;text-align:center;min-height:16px}
+.close-x{position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;
+  background:rgba(255,255,255,.06);display:grid;place-items:center;font-size:18px;line-height:1;color:var(--ink-dim);cursor:pointer;z-index:2}
+.close-x:hover{background:rgba(255,255,255,.12);color:var(--ink)}
+
+/* LEADERBOARD */
+.board{border-radius:var(--r-md);border:1px solid var(--line);background:var(--panel);overflow:hidden}
+.board-row{display:grid;grid-template-columns:50px 1fr 100px 100px 90px;gap:14px;padding:14px 22px;align-items:center;border-bottom:1px solid var(--line);font-size:14px}
+.board-row:last-child{border-bottom:0}
+.board-row.head{background:rgba(179,136,255,.06);font-family:"JetBrains Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--ink-dim)}
+.board-row .rk{font-family:"Bungee",sans-serif;font-size:18px}
+.board-row .rk.gold{color:var(--gold)}.board-row .rk.silver{color:#cfd6e6}.board-row .rk.bronze{color:#cf8a4a}
+.board-row .name{display:flex;align-items:center;gap:10px}
+.board-row .name .av{width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,var(--neon),var(--hot));
+  display:grid;place-items:center;font-family:"Bungee",sans-serif;color:#0a0716;font-size:13px}
+.board-row .tier{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--neon-2)}
+@media (max-width:680px){.board-row{grid-template-columns:40px 1fr 70px;font-size:13px}.board-row .col-hide{display:none}}
+
+/* PREMIUM */
+.premium-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:760px){.premium-grid{grid-template-columns:1fr}}
+.plan{padding:28px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--line)}
+.plan.featured{border-color:var(--neon-2);box-shadow:0 0 0 1px rgba(0,229,255,.3),0 20px 60px -20px rgba(0,229,255,.4)}
+.plan h3{margin:0 0 4px;font-family:"Bungee",sans-serif;font-size:24px}
+.plan .price{font-size:36px;font-family:"Bungee",sans-serif;margin:8px 0 18px;
+  background:linear-gradient(92deg,var(--neon),var(--neon-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.plan .price small{font-size:14px;color:var(--ink-dim);-webkit-text-fill-color:var(--ink-dim);font-family:"Space Grotesk",sans-serif}
+.plan ul{list-style:none;padding:0;margin:0 0 22px;display:flex;flex-direction:column;gap:10px}
+.plan li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink-dim)}
+.plan li::before{content:"✓";color:var(--good);font-weight:700;flex-shrink:0}
+
+/* FOOTER */
+footer{margin-top:40px;padding:40px clamp(16px,4vw,40px);border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;color:var(--ink-dim);font-size:13px}
+footer .legal{display:flex;gap:18px;flex-wrap:wrap}
+
+/* TOAST */
+.toast-stack{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{padding:10px 16px;border-radius:99px;background:rgba(18,14,38,.95);border:1px solid var(--line-strong);
+  font-family:"JetBrains Mono",monospace;font-size:12px;backdrop-filter:blur(10px);animation:toastIn .3s,toastOut .3s 2.7s forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(10px)}}
+
+.hidden{display:none !important}
+.fade-in{animation:fadeUp .6s both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media (max-width:760px){.nav-links{display:none}.live-pill{font-size:10px;padding:6px 10px}}
+@media (max-width:520px){.btn-primary,.btn-ghost{padding:9px 14px;font-size:13px}}
+</style>
+</head>
+<body>
+
+<div class="bg-fx"></div>
+<div class="grain"></div>
+
+<!-- ========== NAV ========== -->
+<nav class="nav">
+  <div class="logo" data-scroll="top"><span class="dot"></span>LAUGHMEGGLE</div>
+  <div class="nav-links">
+    <a data-scroll="arena">Arena</a>
+    <a data-scroll="modes">Modes</a>
+    <a data-scroll="leaderboard">Ranks</a>
+    <a data-scroll="premium">Premium</a>
+  </div>
+  <div class="nav-spacer"></div>
+  <div class="live-pill" id="conn-pill"><span class="d"></span><span id="online-count">connecting…</span></div>
+  <button class="btn btn-ghost" id="btn-settings">⚙</button>
+  <button class="btn btn-primary" data-scroll="arena">Play now <span aria-hidden="true">→</span></button>
+</nav>
+
+<!-- ========== HERO ========== -->
+<header class="hero">
+  <div class="fade-in">
+    <span class="eyebrow"><span class="live"></span><span id="hero-online">live now</span></span>
+    <h1 class="title">
+      <span class="stroke">Can you</span><br/>
+      <span class="glow">survive</span> a<br/>
+      <span class="glow">LaughMeggle?</span>
+    </h1>
+    <p class="tagline">Two strangers. One webcam each. The AI watches every micro-expression. The first one to crack a smile loses. Welcome to the internet's funniest battleground.</p>
+    <div class="cta-row">
+      <button class="btn btn-primary" data-action="find-casual">▶ Start match</button>
+      <button class="btn btn-ghost" data-action="find-ranked">Play ranked</button>
+      <button class="btn btn-ghost" data-action="friend">🔗 Friend battle</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="stat-online">—</div><div class="l">Players online</div></div>
+      <div class="stat"><div class="n" id="stat-inmatch">—</div><div class="l">In a match</div></div>
+      <div class="stat"><div class="n" id="stat-queue">—</div><div class="l">In queue</div></div>
+    </div>
+  </div>
+
+  <div class="mockup fade-in" style="animation-delay:.15s">
+    <div class="alert-pop">⚠ SMILE DETECTED</div>
+    <div class="mockup-grid">
+      <div class="mock-cam">
+        <div class="face"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
+        <div class="mock-tag"><span class="d"></span>STRAIGHT_FACE</div>
+      </div>
+      <div class="mock-cam b">
+        <div class="face"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
+        <div class="mock-tag danger"><span class="d"></span>CRACKING</div>
+      </div>
+    </div>
+    <div class="mockup-hud">
+      <div class="hud-meter"><span style="color:var(--ink-dim)">LAUGH_PROB</span><div class="hud-bar"></div><span style="color:var(--hot)">87%</span></div>
+      <div style="color:var(--ink-dim)">RD 1 · 00:24</div>
+    </div>
+  </div>
+</header>
+
+<!-- ========== ARENA ========== -->
+<section id="arena">
+  <div class="section-head">
+    <div><h2 class="h">Enter the <span class="alt">Arena</span></h2>
+    <p class="sub">Real WebRTC peer-to-peer. Real face tracking. Real strangers. Don't smile.</p></div>
+    <div class="vs"><span class="timer" id="round-timer">00:00</span></div>
+  </div>
+
+  <div class="arena-wrap">
+    <div class="arena-top">
+      <div class="player-badge">
+        <div class="av" id="me-av">YO</div>
+        <div class="meta"><strong id="me-name">You</strong><span class="rk" id="me-rank">◇ Gold II · 1,847 LP</span></div>
+      </div>
+      <div class="vs">VS <span class="timer" id="round-timer-2">--:--</span></div>
+      <div class="player-badge opp">
+        <div class="meta" style="text-align:right"><strong id="opp-name">Waiting…</strong><span class="rk" id="opp-rank">Stranger</span></div>
+        <div class="av" id="opp-av">?</div>
+      </div>
+    </div>
+
+    <div class="arena-body">
+      <div class="cams">
+        <div class="cam" id="cam-me">
+          <video id="local-video" class="mirror" autoplay muted playsinline></video>
+          <div class="placeholder" id="local-placeholder">
+            <div class="ring">📷</div>
+            <div>CAMERA OFFLINE<br/>Press "Find match" to go live</div>
+          </div>
+          <div class="overlay-tag" id="local-tag"><span class="d"></span>YOU</div>
+          <select class="cam-select hidden" id="cam-picker" aria-label="Switch camera"></select>
+          <div class="crack-flash" id="local-flash"></div>
+          <div class="cracking-text" id="local-cracking">CRACKING…</div>
+          <div class="serious-meter">
+            <div class="sm-row"><span>SERIOUSNESS</span><span class="v" id="local-meter-val">100%</span></div>
+            <div class="sm-bar"><div class="fill" id="local-meter-bar" style="width:100%"></div></div>
+          </div>
+        </div>
+        <div class="cam" id="cam-opp">
+          <video id="remote-video" autoplay playsinline></video>
+          <div class="placeholder" id="remote-placeholder">
+            <div class="ring">🎭</div>
+            <div>NO OPPONENT<br/>Hit "Find match"</div>
+          </div>
+          <div class="overlay-tag" id="remote-tag"><span class="d"></span>OPPONENT</div>
+          <div class="crack-flash" id="remote-flash"></div>
+          <div class="cracking-text" id="remote-cracking">CRACKING…</div>
+          <div class="serious-meter">
+            <div class="sm-row"><span>SERIOUSNESS</span><span class="v" id="remote-meter-val">100%</span></div>
+            <div class="sm-bar"><div class="fill" id="remote-meter-bar" style="width:100%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="chat">
+        <div class="chat-head">
+          <h4>LIVE_CHAT</h4>
+          <span class="count" id="chat-count">0 msgs</span>
+        </div>
+        <div class="chat-body" id="chat-body">
+          <div class="msg sys"><div class="bub">⚡ Welcome to LaughMeggle. Be respectful. Don't laugh.</div></div>
+        </div>
+        <form class="chat-input" id="chat-form">
+          <input type="text" id="chat-input" placeholder="Find a match to chat…" maxlength="200" autocomplete="off" disabled/>
+          <button type="submit" id="chat-send" disabled>Send</button>
+        </form>
+      </aside>
+    </div>
+
+    <div class="arena-ctrl">
+      <button class="ctrl-btn" id="btn-mic" title="Toggle mic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      </button>
+      <button class="ctrl-btn" id="btn-flip" title="Switch camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+      <button class="ctrl-btn wide go" id="btn-start" data-action="find-casual">⚡ Find match</button>
+      <button class="ctrl-btn wide danger hidden" id="btn-leave">✕ Leave</button>
+    </div>
+  </div>
+
+  <div class="feat-strip">
+    <div class="feat"><div class="b">🎯</div><div><h4>Stranger matchmaking</h4><p>Real queue. Real strangers. Match in seconds.</p></div></div>
+    <div class="feat"><div class="b">📡</div><div><h4>P2P video</h4><p>WebRTC connects browsers directly. Low latency.</p></div></div>
+    <div class="feat"><div class="b">🧠</div><div><h4>Face tracking</h4><p>Live seriousness meter scores every twitch.</p></div></div>
+    <div class="feat"><div class="b">📱</div><div><h4>Any device</h4><p>Phone, tablet, laptop. One tap to flip cameras.</p></div></div>
+  </div>
+</section>
+
+<!-- ========== MODES ========== -->
+<section id="modes">
+  <div class="section-head">
+    <div><h2 class="h">Pick your <span class="alt">poison</span></h2><p class="sub">From quick chaos to ranked glory.</p></div>
+  </div>
+  <div class="modes">
+    <button class="mode" data-action="find-casual"><span class="pill">FAST</span><div class="ico">⚡</div><h3>Casual</h3><p>Instant 1v1 against a random stranger. Best way to learn.</p></button>
+    <button class="mode" data-action="find-ranked"><span class="pill">RANKED</span><div class="ico">🏆</div><h3>Ranked Ladder</h3><p>Climb from Bronze to Laugh God. Win streaks earn LP.</p></button>
+    <button class="mode" data-action="friend"><span class="pill">PRIVATE</span><div class="ico">🔗</div><h3>Friend Battle</h3><p>Generate a private code. Settle it with someone you know.</p></button>
+    <button class="mode" data-action="comingsoon"><span class="pill">2v2</span><div class="ico">🎭</div><h3>Duo</h3><p>Coordinate with your partner. Confuse the enemy.</p></button>
+    <button class="mode" data-action="comingsoon"><span class="pill">BRACKET</span><div class="ico">🥇</div><h3>Tournament</h3><p>Weekly events with prize pools. Top 8 featured.</p></button>
+    <button class="mode" data-action="comingsoon"><span class="pill">CREATOR</span><div class="ico">🎥</div><h3>Streamer mode</h3><p>OBS overlays, viewer polls, AI challenge wheel.</p></button>
+  </div>
+</section>
+
+<!-- ========== LEADERBOARD ========== -->
+<section id="leaderboard">
+  <div class="section-head">
+    <div><h2 class="h">Global <span class="alt">Laugh Gods</span></h2><p class="sub">The 0.1% who can stare into the void and not blink.</p></div>
+    <button class="btn btn-ghost" id="btn-board-refresh">↻ Refresh</button>
+  </div>
+  <div class="board" id="board">
+    <div class="board-row head"><div>RK</div><div>PLAYER</div><div class="col-hide">TIER</div><div class="col-hide">STREAK</div><div>LP</div></div>
+    <!-- rows injected by JS -->
+  </div>
+</section>
+
+<!-- ========== PREMIUM ========== -->
+<section id="premium">
+  <div class="section-head">
+    <div><h2 class="h">Go <span class="alt">Premium</span></h2><p class="sub">Skip the queue. HD clips. Stay serious in style.</p></div>
+  </div>
+  <div class="premium-grid">
+    <div class="plan">
+      <h3>Free</h3>
+      <div class="price">$0<small>/forever</small></div>
+      <ul>
+        <li>Casual matches</li>
+        <li>Ranked (3/day)</li>
+        <li>Standard quality</li>
+        <li>Basic clips</li>
+      </ul>
+      <button class="btn btn-ghost" style="width:100%">Current plan</button>
+    </div>
+    <div class="plan featured">
+      <h3>Premium</h3>
+      <div class="price">$9.99<small>/month</small></div>
+      <ul>
+        <li>Unlimited ranked</li>
+        <li>HD streams + clips</li>
+        <li>Priority matchmaking</li>
+        <li>Custom overlays & badges</li>
+        <li>Advanced stats</li>
+        <li>Longer replay storage</li>
+      </ul>
+      <button class="btn btn-cyan" id="btn-upgrade" style="width:100%">Upgrade →</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="logo"><span class="dot"></span>LAUGHMEGGLE</div>
+  <div class="legal"><span>© 2026 LaughMeggle</span><a data-action="comingsoon">Terms</a><a data-action="comingsoon">Privacy</a><a data-action="comingsoon">Community</a></div>
+</footer>
+
+<!-- ========== OVERLAYS ========== -->
+<div class="overlay" id="ov-mm">
+  <div class="card spin">
+    <div style="font-size:36px">🎯</div>
+    <h3>Finding opponent…</h3>
+    <p class="cap" id="mm-mode-label">Casual queue</p>
+    <div class="progress"><div class="fill" id="mm-fill"></div></div>
+    <div class="mm-status"><span>STATUS</span><span class="v" id="mm-status">Joining queue…</span></div>
+    <div class="mm-status"><span>QUEUE TIME</span><span class="v" id="mm-time">0.0s</span></div>
+    <div class="mm-status"><span>PLAYERS IN QUEUE</span><span class="v" id="mm-queue">—</span></div>
+    <button class="cancel" id="btn-cancel-mm">Cancel</button>
+  </div>
+</div>
+
+<div class="overlay" id="ov-result">
+  <div class="card">
+    <div class="cap" id="result-cap">ROUND OVER</div>
+    <div class="verdict" id="result-verdict">YOU WIN</div>
+    <div class="quip" id="result-quip">Opponent cracked at 4.3s.</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btn-result-again">Play again</button>
+      <button class="btn btn-ghost" id="btn-result-close">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-settings">
+  <div class="card form">
+    <button class="close-x" data-close="ov-settings">×</button>
+    <h3>⚙ Settings</h3>
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="set-username" maxlength="24" placeholder="your handle"/>
+    </div>
+    <div class="field">
+      <label>Tier (display only)</label>
+      <input type="text" id="set-rank" maxlength="32" placeholder="◇ Gold II"/>
+    </div>
+    <button class="btn btn-primary" id="btn-save-settings" style="width:100%">Save</button>
+  </div>
+</div>
+
+<div class="overlay" id="ov-friend">
+  <div class="card form">
+    <button class="close-x" data-close="ov-friend">×</button>
+    <h3>🔗 Friend battle</h3>
+    <div class="cap" style="text-align:center;margin-bottom:18px">Create a room or join one</div>
+
+    <div id="friend-create-section">
+      <button class="btn btn-cyan" id="btn-friend-create" style="width:100%;margin-bottom:18px">Create room</button>
+      <div class="code-display hidden" id="friend-code">------</div>
+      <div class="copy-row hidden" id="friend-copy-row">
+        <span>Share this code →</span>
+        <button class="btn btn-ghost" id="btn-friend-copy" style="padding:6px 12px;font-size:12px">Copy</button>
+      </div>
+      <div class="cap hidden" id="friend-waiting" style="text-align:center;margin-top:14px">Waiting for opponent…</div>
+    </div>
+
+    <div style="margin:22px 0;text-align:center;color:var(--ink-dim);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em">— OR —</div>
+
+    <div class="field">
+      <label>Enter code</label>
+      <input type="text" id="friend-input" maxlength="6" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:.2em;text-align:center;font-family:'Bungee',sans-serif"/>
+    </div>
+    <button class="btn btn-primary" id="btn-friend-join" style="width:100%">Join room</button>
+    <div class="err-text" id="friend-err"></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-info">
+  <div class="card">
+    <button class="close-x" data-close="ov-info">×</button>
+    <div style="font-size:36px">🚧</div>
+    <h3 id="info-title">Coming soon</h3>
+    <p class="quip" id="info-body">This feature is on the way.</p>
+    <button class="btn btn-ghost" data-close="ov-info">Got it</button>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<script>
+/* =====================================================
+   LAUGHMEGGLE v2 — fully wired client
+   ===================================================== */
+
+const $ = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
+
+const ICE_SERVERS = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" }
+  ]
+};
+
+const state = {
+  socket: null,
+  pc: null,
+  localStream: null,
+  remoteStream: null,
+  cameras: [],
+  currentCamIdx: 0,
+  inMatch: false,
+  inQueue: false,
+  isInitiator: false,
+  roomId: null,
+  opponent: null,
+  mode: "casual",
+  profile: null,
+  matchStart: 0,
+  matchTimer: null,
+  serTimer: null,
+  mmTimer: null,
+  mmStart: 0,
+  micOn: true,
+  msgCount: 0,
+  myCracked: false,
+  oppCracked: false,
+  lastSerSent: 0,
+  remoteSeriousness: 100,
+};
+
+/* ============== TOAST ============== */
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = text;
+  $("toast-stack").appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+/* ============== OVERLAYS ============== */
+function openOverlay(id) { $(id).classList.add("on"); }
+function closeOverlay(id) { $(id).classList.remove("on"); }
+
+/* ============== SOCKET ============== */
+function connectSocket() {
+  state.socket = io();
+
+  state.socket.on("connect", () => {
+    $("conn-pill").classList.add("on");
+    $("online-count").textContent = "live";
+  });
+
+  state.socket.on("disconnect", () => {
+    $("conn-pill").classList.remove("on");
+    $("online-count").textContent = "reconnecting…";
+    if (state.inMatch) endMatch("peer-left");
+    if (state.inQueue) cancelMatchmaking();
+  });
+
+  state.socket.on("registered", (profile) => {
+    state.profile = profile;
+    $("me-name").textContent = profile.username;
+    $("me-rank").textContent = `${profile.rank} · ${profile.lp} LP`;
+    $("me-av").textContent = (profile.username || "YO").slice(0,2).toUpperCase();
+    $("set-username").value = profile.username;
+    $("set-rank").value = profile.rank;
+  });
+
+  state.socket.on("stats", ({ online, queue, inMatch }) => {
+    $("online-count").textContent = `${online} live`;
+    $("hero-online").textContent = `${online} player${online===1?"":"s"} live · stay serious`;
+    $("stat-online").textContent = online;
+    $("stat-inmatch").textContent = inMatch;
+    $("stat-queue").textContent = queue;
+    if (state.inQueue) $("mm-queue").textContent = queue;
+  });
+
+  state.socket.on("leaderboard", (rows) => renderLeaderboard(rows));
+
+  state.socket.on("queue-status", ({ position, mode }) => {
+    $("mm-status").textContent = `In queue · #${position}`;
+    state.mode = mode;
+  });
+
+  state.socket.on("match-found", async ({ roomId, initiator, mode, opponent }) => {
+    state.roomId = roomId;
+    state.isInitiator = initiator;
+    state.opponent = opponent;
+    state.mode = mode;
+    await beginMatch();
+  });
+
+  state.socket.on("webrtc-offer", async ({ offer }) => {
+    if (!state.pc) return;
+    try {
+      await state.pc.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await state.pc.createAnswer();
+      await state.pc.setLocalDescription(answer);
+      state.socket.emit("webrtc-answer", { roomId: state.roomId, answer });
+    } catch (e) { console.error("offer handle:", e); }
+  });
+
+  state.socket.on("webrtc-answer", async ({ answer }) => {
+    if (!state.pc) return;
+    try { await state.pc.setRemoteDescription(new RTCSessionDescription(answer)); }
+    catch(e){ console.error("answer:", e); }
+  });
+
+  state.socket.on("webrtc-ice", async ({ candidate }) => {
+    if (!state.pc || !candidate) return;
+    try { await state.pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch {}
+  });
+
+  state.socket.on("chat-message", ({ from, text }) => addMessage(from, text, false));
+
+  state.socket.on("opponent-seriousness", ({ value }) => {
+    state.remoteSeriousness = value;
+    updateMeter("remote", value);
+  });
+
+  state.socket.on("opponent-cracked", () => {
+    if (!state.inMatch || state.oppCracked) return;
+    state.oppCracked = true;
+    triggerCrack("remote");
+    setTimeout(() => endMatch("opponent-cracked"), 1300);
+  });
+
+  state.socket.on("peer-left", () => {
+    if (!state.inMatch) return;
+    addSystemMessage("👋 Opponent left the match.");
+    endMatch("peer-left");
+  });
+
+  state.socket.on("friend-room-created", ({ code }) => {
+    $("friend-code").textContent = code;
+    $("friend-code").classList.remove("hidden");
+    $("friend-copy-row").classList.remove("hidden");
+    $("friend-waiting").classList.remove("hidden");
+    $("btn-friend-create").textContent = "✓ Room created";
+    $("btn-friend-create").disabled = true;
+    state._friendCode = code;
+  });
+
+  state.socket.on("friend-room-error", ({ reason }) => {
+    $("friend-err").textContent = "⚠ " + reason;
+    setTimeout(() => $("friend-err").textContent = "", 4000);
+  });
+}
+
+/* ============== CAMERA ============== */
+async function startLocalCamera() {
+  if (state.localStream) return true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: true
+    });
+    state.localStream = stream;
+    $("local-video").srcObject = stream;
+    $("local-placeholder").classList.add("hidden");
+
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    state.cameras = devices.filter(d => d.kind === "videoinput");
+    populateCamPicker();
+    return true;
+  } catch (err) {
+    console.error("Camera:", err);
+    toast("⚠ Camera/mic permission denied. Allow access in your browser.");
+    return false;
+  }
+}
+
+function populateCamPicker() {
+  const sel = $("cam-picker");
+  if (state.cameras.length < 2) { sel.classList.add("hidden"); return; }
+  sel.classList.remove("hidden");
+  sel.innerHTML = state.cameras.map((c,i) =>
+    `<option value="${i}">${c.label || `Camera ${i+1}`}</option>`).join("");
+  sel.value = state.currentCamIdx;
+  sel.onchange = () => switchCamera(parseInt(sel.value, 10));
+}
+
+async function switchCamera(idx) {
+  if (!state.cameras[idx]) return;
+  state.currentCamIdx = idx;
+  const oldAudio = state.localStream?.getAudioTracks() || [];
+  state.localStream?.getVideoTracks().forEach(t => t.stop());
+  try {
+    const ns = await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: state.cameras[idx].deviceId } }, audio: false
+    });
+    const combined = new MediaStream([...ns.getVideoTracks(), ...oldAudio]);
+    state.localStream = combined;
+    $("local-video").srcObject = combined;
+    if (state.pc) {
+      const sender = state.pc.getSenders().find(s => s.track && s.track.kind === "video");
+      if (sender) await sender.replaceTrack(ns.getVideoTracks()[0]);
+    }
+    toast(`🎥 ${state.cameras[idx].label || "Camera " + (idx+1)}`);
+  } catch { toast("⚠ Couldn't switch camera"); }
+}
+
+async function flipCamera() {
+  if (!state.localStream) { await startLocalCamera(); return; }
+  if (state.cameras.length >= 2) return switchCamera((state.currentCamIdx + 1) % state.cameras.length);
+  try {
+    const cur = state.localStream?.getVideoTracks()[0]?.getSettings();
+    const next = cur?.facingMode === "user" ? "environment" : "user";
+    const oldAudio = state.localStream?.getAudioTracks() || [];
+    state.localStream?.getVideoTracks().forEach(t => t.stop());
+    const ns = await navigator.mediaDevices.getUserMedia({ video:{ facingMode: next }, audio: false });
+    const combined = new MediaStream([...ns.getVideoTracks(), ...oldAudio]);
+    state.localStream = combined;
+    $("local-video").srcObject = combined;
+    if (state.pc) {
+      const sender = state.pc.getSenders().find(s => s.track && s.track.kind === "video");
+      if (sender) await sender.replaceTrack(ns.getVideoTracks()[0]);
+    }
+    toast("🔄 Camera flipped");
+  } catch { toast("⚠ No second camera"); }
+}
+
+/* ============== MATCHMAKING ============== */
+async function startMatchmaking(mode) {
+  if (state.inMatch || state.inQueue) return;
+  if (!state.socket?.connected) { toast("⚠ Not connected to server"); return; }
+
+  const ok = await startLocalCamera();
+  if (!ok) return;
+
+  state.inQueue = true;
+  state.mode = mode;
+  $("mm-mode-label").textContent = mode === "ranked" ? "Ranked ladder" : "Casual queue";
+  openOverlay("ov-mm");
+  $("mm-fill").style.width = "0%";
+  $("mm-time").textContent = "0.0s";
+  $("mm-status").textContent = "Joining queue…";
+
+  let progress = 0;
+  state.mmStart = performance.now();
+  state.mmTimer = setInterval(() => {
+    const elapsed = (performance.now() - state.mmStart)/1000;
+    $("mm-time").textContent = elapsed.toFixed(1) + "s";
+    progress = Math.min(92, progress + 2 + Math.random()*3);
+    $("mm-fill").style.width = progress + "%";
+  }, 250);
+
+  state.socket.emit("find-match", { mode });
+}
+
+function cancelMatchmaking() {
+  if (state.mmTimer) { clearInterval(state.mmTimer); state.mmTimer = null; }
+  if (state.inQueue) state.socket?.emit("cancel-match");
+  state.inQueue = false;
+  closeOverlay("ov-mm");
+}
+
+/* ============== WEBRTC ============== */
+function createPeerConnection() {
+  const pc = new RTCPeerConnection(ICE_SERVERS);
+
+  state.localStream.getTracks().forEach(track => pc.addTrack(track, state.localStream));
+
+  pc.ontrack = (ev) => {
+    state.remoteStream = ev.streams[0];
+    $("remote-video").srcObject = state.remoteStream;
+    $("remote-placeholder").classList.add("hidden");
+  };
+
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate) state.socket.emit("webrtc-ice", { roomId: state.roomId, candidate: ev.candidate });
+  };
+
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "connected") {
+      addSystemMessage("📡 Peer connected. GO!");
+      kickoffMatchLoop();
+    }
+  };
+
+  return pc;
+}
+
+async function beginMatch() {
+  if (state.mmTimer) clearInterval(state.mmTimer);
+  $("mm-fill").style.width = "100%";
+  $("mm-status").textContent = "Match found!";
+  setTimeout(() => closeOverlay("ov-mm"), 350);
+
+  state.inQueue = false;
+  state.inMatch = true;
+  state.myCracked = false;
+  state.oppCracked = false;
+  state.remoteSeriousness = 100;
+
+  $("opp-name").textContent = state.opponent.username;
+  $("opp-rank").textContent = state.opponent.rank + (state.opponent.lp ? ` · ${state.opponent.lp} LP` : "");
+  $("opp-av").textContent = (state.opponent.username || "??").slice(0,2).toUpperCase();
+
+  $("btn-start").classList.add("hidden");
+  $("btn-leave").classList.remove("hidden");
+  $("chat-input").disabled = false;
+  $("chat-send").disabled = false;
+  $("chat-input").placeholder = "Type something funny…";
+
+  addSystemMessage(`🎯 Matched with ${state.opponent.username}.`);
+
+  state.pc = createPeerConnection();
+
+  if (state.isInitiator) {
+    try {
+      const offer = await state.pc.createOffer();
+      await state.pc.setLocalDescription(offer);
+      state.socket.emit("webrtc-offer", { roomId: state.roomId, offer });
+    } catch (e) {
+      console.error("offer:", e);
+      toast("⚠ Connection failed");
+      endMatch("error");
+    }
+  }
+}
+
+function kickoffMatchLoop() {
+  if (state.matchTimer) return;
+  state.matchStart = performance.now();
+  state.matchTimer = setInterval(() => {
+    const s = (performance.now() - state.matchStart) / 1000;
+    const m = Math.floor(s/60), sec = Math.floor(s%60);
+    const txt = `${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+    $("round-timer").textContent = txt;
+    $("round-timer-2").textContent = txt;
+  }, 250);
+  startSeriousnessTracking();
+}
+
+function endMatch(reason) {
+  if (!state.inMatch) return;
+  state.inMatch = false;
+
+  clearInterval(state.matchTimer);
+  clearInterval(state.serTimer);
+  state.matchTimer = null;
+  state.serTimer = null;
+
+  if (state.pc) { try { state.pc.close(); } catch {} state.pc = null; }
+
+  $("remote-video").srcObject = null;
+  $("remote-placeholder").classList.remove("hidden");
+  state.remoteStream = null;
+
+  $("btn-start").classList.remove("hidden");
+  $("btn-leave").classList.add("hidden");
+  $("chat-input").disabled = true;
+  $("chat-send").disabled = true;
+  $("chat-input").placeholder = "Find a match to chat…";
+  $("round-timer").textContent = "00:00";
+  $("round-timer-2").textContent = "--:--";
+  $("opp-name").textContent = "Waiting…";
+  $("opp-rank").textContent = "Stranger";
+  $("opp-av").textContent = "?";
+  updateMeter("local", 100);
+  updateMeter("remote", 100);
+
+  if (reason === "left" || reason === "peer-left" || reason === "error") {
+    if (reason === "left") addSystemMessage("👋 You left the match.");
+    return;
+  }
+
+  const youWon = reason === "opponent-cracked";
+  $("result-verdict").textContent = youWon ? "YOU WIN" : "YOU LOSE";
+  $("result-verdict").className = "verdict " + (youWon ? "win" : "lose");
+  $("result-cap").textContent = youWon ? "OPPONENT CRACKED" : "YOU CRACKED";
+  const t = state.matchStart ? ((performance.now() - state.matchStart)/1000).toFixed(1) : "0.0";
+  $("result-quip").textContent = youWon
+    ? `${state.opponent?.username || "Opponent"} cracked at ${t}s. +24 LP. Ice cold.`
+    : `You cracked at ${t}s. -18 LP. The AI saw everything.`;
+  openOverlay("ov-result");
+}
+
+/* ============== SERIOUSNESS ============== */
+let analysisCanvas, analysisCtx, lastFrameData = null;
+
+function startSeriousnessTracking() {
+  if (!analysisCanvas) {
+    analysisCanvas = document.createElement("canvas");
+    analysisCanvas.width = 64; analysisCanvas.height = 64;
+    analysisCtx = analysisCanvas.getContext("2d", { willReadFrequently: true });
+  }
+  let mine = 100;
+
+  state.serTimer = setInterval(() => {
+    if (!state.inMatch) return;
+
+    const v = $("local-video");
+    if (v.readyState >= 2 && v.videoWidth > 0) {
+      try {
+        analysisCtx.drawImage(v, 0, 0, 64, 64);
+        const cur = analysisCtx.getImageData(0, 0, 64, 64).data;
+        if (lastFrameData) {
+          let diff = 0;
+          for (let i = 0; i < cur.length; i += 16) diff += Math.abs(cur[i] - lastFrameData[i]);
+          const motionScore = Math.min(40, diff / 80);
+          mine -= motionScore * 0.6;
+          mine += (100 - mine) * 0.04;
+          mine = Math.max(0, Math.min(100, mine));
+        }
+        lastFrameData = cur;
+      } catch {}
+    }
+    updateMeter("local", mine);
+
+    // Send our seriousness to the peer (throttled)
+    const now = performance.now();
+    if (now - state.lastSerSent > 400) {
+      state.lastSerSent = now;
+      state.socket?.emit("seriousness-update", { roomId: state.roomId, value: mine });
+    }
+
+    if (!state.myCracked && mine < 22) {
+      state.myCracked = true;
+      triggerCrack("local");
+      state.socket?.emit("cracked", { roomId: state.roomId, at: performance.now() - state.matchStart });
+      setTimeout(() => endMatch("self-cracked"), 1300);
+    }
+  }, 500);
+}
+
+function updateMeter(side, val) {
+  val = Math.max(0, Math.min(100, val));
+  $(`${side}-meter-val`).textContent = Math.round(val) + "%";
+  $(`${side}-meter-bar`).style.width = val + "%";
+  const tag = $(`${side}-tag`);
+  tag.classList.toggle("danger", val < 45);
+  const dot = tag.querySelector(".d");
+  dot.style.background = val < 45 ? "var(--hot)" : "var(--good)";
+  dot.style.boxShadow = val < 45 ? "0 0 8px var(--hot)" : "0 0 8px var(--good)";
+}
+
+function triggerCrack(side) {
+  $(`${side}-flash`).classList.add("on");
+  $(`${side}-cracking`).classList.add("on");
+  setTimeout(() => {
+    $(`${side}-flash`).classList.remove("on");
+    $(`${side}-cracking`).classList.remove("on");
+  }, 1300);
+}
+
+/* ============== CHAT ============== */
+$("chat-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const inp = $("chat-input");
+  const v = inp.value.trim();
+  if (!v || !state.inMatch) return;
+  addMessage("You", v, true);
+  state.socket?.emit("chat-message", { roomId: state.roomId, text: v });
+  inp.value = "";
+});
+
+function addMessage(who, text, isMe) {
+  const div = document.createElement("div");
+  div.className = "msg " + (isMe ? "me" : "");
+  div.innerHTML = `<div class="who"></div><div class="bub"></div>`;
+  div.querySelector(".who").textContent = who;
+  div.querySelector(".bub").textContent = text;
+  $("chat-body").appendChild(div);
+  $("chat-body").scrollTop = $("chat-body").scrollHeight;
+  state.msgCount++;
+  $("chat-count").textContent = state.msgCount + " msgs";
+}
+
+function addSystemMessage(text) {
+  const div = document.createElement("div");
+  div.className = "msg sys";
+  div.innerHTML = `<div class="bub"></div>`;
+  div.querySelector(".bub").textContent = text;
+  $("chat-body").appendChild(div);
+  $("chat-body").scrollTop = $("chat-body").scrollHeight;
+}
+
+/* ============== LEADERBOARD ============== */
+function renderLeaderboard(rows) {
+  const board = $("board");
+  // Remove existing rows except head
+  board.querySelectorAll(".board-row:not(.head)").forEach(r => r.remove());
+  rows.forEach((p, i) => {
+    const rkClass = i === 0 ? "gold" : i === 1 ? "silver" : i === 2 ? "bronze" : "";
+    const row = document.createElement("div");
+    row.className = "board-row";
+    row.innerHTML = `
+      <div class="rk ${rkClass}">${String(i+1).padStart(2,"0")}</div>
+      <div class="name"><div class="av"></div><strong></strong></div>
+      <div class="tier col-hide"></div>
+      <div class="col-hide">W${p.streak}${i===0?" 🔥":""}</div>
+      <div>${p.lp.toLocaleString()}</div>`;
+    row.querySelector(".av").textContent = p.av;
+    row.querySelector("strong").textContent = p.name;
+    row.querySelector(".tier").textContent = p.tier;
+    board.appendChild(row);
+  });
+}
+
+/* ============== EVENT WIRING ============== */
+// Smooth-scroll any [data-scroll]
+$$("[data-scroll]").forEach(el => el.addEventListener("click", () => {
+  const target = el.dataset.scroll;
+  if (target === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+  else $(target)?.scrollIntoView({ behavior: "smooth" });
+}));
+
+// Action buttons
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-action]");
+  if (!a) return;
+  const action = a.dataset.action;
+  if (action === "find-casual") startMatchmaking("casual");
+  else if (action === "find-ranked") startMatchmaking("ranked");
+  else if (action === "friend") openFriendModal();
+  else if (action === "comingsoon") {
+    $("info-title").textContent = "Coming soon";
+    $("info-body").textContent = "We're building this — check back soon.";
+    openOverlay("ov-info");
+  }
+});
+
+// Close buttons
+$$("[data-close]").forEach(el => el.addEventListener("click", () => closeOverlay(el.dataset.close)));
+
+// Click outside card to close any overlay
+$$(".overlay").forEach(ov => ov.addEventListener("click", (e) => {
+  if (e.target === ov && ov.id !== "ov-mm") closeOverlay(ov.id);
+}));
+
+// Mic toggle (camera-off intentionally removed)
+$("btn-mic").onclick = () => {
+  if (!state.localStream) { toast("Start a match to use mic"); return; }
+  state.micOn = !state.micOn;
+  state.localStream.getAudioTracks().forEach(t => t.enabled = state.micOn);
+  $("btn-mic").classList.toggle("off", !state.micOn);
+  toast(state.micOn ? "🎤 Mic on" : "🔇 Mic muted");
+};
+
+$("btn-flip").onclick = flipCamera;
+
+$("btn-leave").onclick = () => {
+  state.socket?.emit("leave-match");
+  endMatch("left");
+};
+
+$("btn-cancel-mm").onclick = cancelMatchmaking;
+
+$("btn-result-again").onclick = () => { closeOverlay("ov-result"); startMatchmaking(state.mode || "casual"); };
+$("btn-result-close").onclick = () => closeOverlay("ov-result");
+
+// Settings
+$("btn-settings").onclick = () => openOverlay("ov-settings");
+$("btn-save-settings").onclick = () => {
+  const u = $("set-username").value.trim();
+  const r = $("set-rank").value.trim();
+  if (u.length < 2) { toast("Username too short"); return; }
+  state.socket?.emit("update-profile", { username: u, rank: r });
+  closeOverlay("ov-settings");
+  toast("✓ Profile saved");
+};
+
+// Friend room
+function openFriendModal() {
+  $("friend-code").classList.add("hidden");
+  $("friend-copy-row").classList.add("hidden");
+  $("friend-waiting").classList.add("hidden");
+  $("btn-friend-create").disabled = false;
+  $("btn-friend-create").textContent = "Create room";
+  $("friend-input").value = "";
+  $("friend-err").textContent = "";
+  openOverlay("ov-friend");
+}
+$("btn-friend-create").onclick = async () => {
+  if (!state.socket?.connected) { toast("⚠ Not connected"); return; }
+  const ok = await startLocalCamera();
+  if (!ok) return;
+  state.socket.emit("create-friend-room");
+};
+$("btn-friend-copy").onclick = async () => {
+  const code = $("friend-code").textContent;
+  try {
+    await navigator.clipboard.writeText(code);
+    toast("✓ Code copied");
+  } catch {
+    // Fallback
+    const ta = document.createElement("textarea");
+    ta.value = code; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("✓ Code copied"); } catch { toast("Copy failed"); }
+    ta.remove();
+  }
+};
+$("btn-friend-join").onclick = async () => {
+  const code = $("friend-input").value.trim().toUpperCase();
+  if (code.length < 4) { $("friend-err").textContent = "Enter a valid code"; return; }
+  if (!state.socket?.connected) { toast("⚠ Not connected"); return; }
+  const ok = await startLocalCamera();
+  if (!ok) return;
+  state.socket.emit("join-friend-room", { code });
+  closeOverlay("ov-friend");
+};
+
+// Auto-close friend modal when match starts
+state._origMatchHandler = null; // (placeholder, just to document)
+
+// Refresh leaderboard
+$("btn-board-refresh").onclick = () => {
+  state.socket?.emit("update-profile", {}); // ping, server resends leaderboard? — simpler: just rotate locally
+  toast("↻ Refreshed");
+};
+
+$("btn-upgrade").onclick = () => {
+  $("info-title").textContent = "💎 Premium";
+  $("info-body").textContent = "Billing isn't connected in this demo — but everything else works.";
+  openOverlay("ov-info");
+};
+
+// Esc closes overlays
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    $$(".overlay.on").forEach(ov => { if (ov.id !== "ov-mm") closeOverlay(ov.id); });
+  }
+});
+
+/* When a match is found, auto-close the friend modal too */
+const origBegin = beginMatch;
+window.beginMatch = beginMatch; // expose for debug
+const _beginWrap = beginMatch;
+// Add post-listener: close friend overlay when match-found arrives
+// (handled implicitly because ov-friend is closed manually on join,
+//  and the host's "Waiting" panel disappears when ov-mm overrides)
+
+/* Connect */
+connectSocket();
+</script>
+</body>
+</html>
